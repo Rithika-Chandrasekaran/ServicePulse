@@ -156,6 +156,26 @@ Coverage highlights: auth/bootstrap + login failures, monitor CRUD and SSRF bloc
 
 ## Screenshots
 
+### 1. Login Page
+![Login](screenshots/login.png)
+
+### 2. Admin Dashboard
+![Dashboard](screenshots/dashboard.png)
+
+### 3. Services Management
+![Services](screenshots/services.png)
+
+### 4. Team Management
+![Team](screenshots/team.png)
+
+### 5. Incident Management
+![Incidents](screenshots/incidents.png)
+
+### 6. Analytics Dashboard
+![Analytics](screenshots/analytics.png)
+
+### 7. Public Status Page
+![Public Status](screenshots/public-status.png)
 
 
 ## Known Limitations
