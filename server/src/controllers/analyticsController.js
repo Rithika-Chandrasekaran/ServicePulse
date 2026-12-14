@@ -16,6 +16,8 @@ const clampDays = (raw) => {
 
 const sinceDate = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
+const utcDayMs = 24 * 60 * 60 * 1000;
+
 const round2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
 
 /** Monitor visibility scope: admins see all, technical users only their own. */
@@ -26,6 +28,67 @@ const incidentScope = (user) =>
   user.role === 'admin' ? {} : { assignedTo: user._id };
 
 const CHECK_FIELDS = 'monitor status httpStatus responseTimeMs error checkedAt';
+
+const last14UtcDates = () => {
+  const end = new Date();
+  end.setUTCHours(24, 0, 0, 0);
+  const start = new Date(end.getTime() - 14 * utcDayMs);
+  const dates = Array.from({ length: 14 }, (_, index) =>
+    new Date(start.getTime() + index * utcDayMs).toISOString().slice(0, 10)
+  );
+  return { start, end, dates };
+};
+
+const aggregateDailyCharts = async (monitorIds, scopedIncidents) => {
+  const { start, end, dates } = last14UtcDates();
+  const [checkRows, incidentRows] = await Promise.all([
+    CheckResult.aggregate([
+      { $match: { monitor: { $in: monitorIds }, checkedAt: { $gte: start, $lt: end } } },
+      {
+        $group: {
+          _id: {
+            $dateToString: { format: '%Y-%m-%d', date: '$checkedAt', timezone: 'UTC' },
+          },
+          checks: { $sum: 1 },
+          responseCount: {
+            $sum: { $cond: [{ $ne: ['$responseTimeMs', null] }, 1, 0] },
+          },
+          avgResponseTimeMs: { $avg: '$responseTimeMs' },
+        },
+      },
+    ]),
+    Incident.aggregate([
+      { $match: { ...scopedIncidents, openedAt: { $gte: start, $lt: end } } },
+      {
+        $group: {
+          _id: {
+            $dateToString: { format: '%Y-%m-%d', date: '$openedAt', timezone: 'UTC' },
+          },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+  ]);
+  const checksByDate = new Map(checkRows.map((row) => [row._id, row]));
+  const incidentsByDate = new Map(incidentRows.map((row) => [row._id, row.count]));
+
+  return {
+    responseTimeByDay: dates.map((date) => {
+      const row = checksByDate.get(date);
+      return {
+        date,
+        checks: row?.checks ?? 0,
+        responseCount: row?.responseCount ?? 0,
+        avgResponseTimeMs:
+          row?.avgResponseTimeMs == null ? null : Math.round(row.avgResponseTimeMs),
+      };
+    }),
+    incidentsOpenedByDay: dates.map((date) => ({
+      date,
+      count: incidentsByDate.get(date) ?? 0,
+    })),
+  };
+};
 
 /**
  * Aggregate check totals for a set of monitors over a window.
@@ -124,9 +187,10 @@ export const getDashboardAnalytics = async (req, res, next) => {
     const checks = await aggregateChecks(monitorIds, since);
 
     const scopedIncidents = incidentScope(req.user);
-    const [activeIncidents, incidentsInRange] = await Promise.all([
+    const [activeIncidents, incidentsInRange, dailyCharts] = await Promise.all([
       Incident.countDocuments({ ...scopedIncidents, status: { $ne: 'Resolved' } }),
       Incident.countDocuments({ ...scopedIncidents, openedAt: { $gte: since } }),
+      aggregateDailyCharts(monitorIds, scopedIncidents),
     ]);
 
     const recentIncidents = await Incident.find({
@@ -155,6 +219,7 @@ export const getDashboardAnalytics = async (req, res, next) => {
         },
         services,
         recentIncidents,
+        ...dailyCharts,
       },
     });
   } catch (error) {

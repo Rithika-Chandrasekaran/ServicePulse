@@ -9,29 +9,45 @@ import EmptyState from '../components/EmptyState.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import DashboardCard from '../components/DashboardCard.jsx';
 import { formatDateTime, formatPercent, formatResponseTime } from '../utils/formatters.js';
+import { mapIncidentsChart, mapResponseTimeChart } from '../utils/analyticsCharts.js';
 
-function BarChart({ title, subtitle, bars }) {
-  const max = Math.max(1, ...bars.map((b) => b.value || 0));
+function BarChart({ title, subtitle, bars, emptyMessage, hasData = bars.some((bar) => bar.value != null) }) {
+  const max = Math.max(1, ...bars.map((bar) => bar.value || 0));
   return (
     <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
       <h2 className="text-base font-semibold text-slate-900">{title}</h2>
       {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
-      {bars.length === 0 ? (
-        <p className="py-8 text-center text-sm text-slate-400">No data in this range yet.</p>
+      {!hasData ? (
+        <p role="status" className="py-10 text-center text-sm text-slate-500">{emptyMessage}</p>
       ) : (
-        <div className="mt-5 flex h-44 items-end gap-2">
-          {bars.map((b, i) => (
-            <div key={`${b.label}-${i}`} className="group flex min-w-0 flex-1 flex-col items-center gap-1.5">
-              <div className="flex w-full items-end justify-center" style={{ height: '100%' }}>
+        <div className="mt-5 overflow-x-auto pb-2">
+          <div className="flex h-52 min-w-[560px] items-end gap-2">
+            {bars.map((bar) => (
+              <div
+                key={bar.date}
+                className="group flex min-w-0 flex-1 flex-col items-center gap-2"
+                role="img"
+                aria-label={`${bar.label}: ${bar.display}`}
+              >
+                <div className="flex h-40 w-full items-end justify-center border-b border-slate-200">
                 <div
-                  className="w-full max-w-10 rounded-t-md bg-pulse-500 transition-all group-hover:bg-pulse-400"
-                  style={{ height: `${Math.max(4, ((b.value || 0) / max) * 100)}%` }}
-                  title={`${b.label}: ${b.display}`}
+                    className={`w-full max-w-10 rounded-t-md transition-colors ${
+                      bar.value == null
+                        ? 'bg-slate-200'
+                        : 'bg-pulse-500 group-hover:bg-pulse-400'
+                    }`}
+                    style={{
+                      height: `${bar.value == null ? 2 : Math.max(4, (bar.value / max) * 100)}%`,
+                    }}
+                    title={`${bar.label}: ${bar.display}`}
                 />
+                </div>
+                <span className="w-full truncate text-center text-[11px] text-slate-500">
+                  {bar.label}
+                </span>
               </div>
-              <span className="w-full truncate text-center text-[11px] text-slate-400">{b.label}</span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </section>
@@ -90,43 +106,6 @@ export default function Analytics() {
         .map((c) => ({ ...c, monitorName: s.monitor.name }))
     );
 
-    // Daily response-time trend (average ms per day) from gathered checks
-    const byDay = new Map();
-    for (const c of inRangeChecks) {
-      if (c.responseTimeMs == null) continue;
-      const d = new Date(c.checkedAt);
-      const key = d.toISOString().slice(0, 10);
-      const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      const cur = byDay.get(key) || { label, total: 0, count: 0 };
-      cur.total += c.responseTimeMs;
-      cur.count += 1;
-      byDay.set(key, cur);
-    }
-    const responseBars = [...byDay.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-14)
-      .map(([, v]) => {
-        const avg = Math.round(v.total / Math.max(1, v.count));
-        return { label: v.label, value: avg, display: formatResponseTime(avg) };
-      });
-
-    // Daily incident counts
-    const incByDay = new Map();
-    for (const inc of data.incidents) {
-      const t = new Date(inc.openedAt).getTime();
-      if (Number.isNaN(t) || t < cutoff) continue;
-      const d = new Date(inc.openedAt);
-      const key = d.toISOString().slice(0, 10);
-      const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      const cur = incByDay.get(key) || { label, count: 0 };
-      cur.count += 1;
-      incByDay.set(key, cur);
-    }
-    const incidentBars = [...incByDay.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-14)
-      .map(([, v]) => ({ label: v.label, value: v.count, display: String(v.count) }));
-
     const totalChecks = inRangeChecks.length;
     const upChecks = inRangeChecks.filter((c) => c.status === 'UP').length;
     const computedUptime = totalChecks ? (upChecks / totalChecks) * 100 : null;
@@ -135,7 +114,13 @@ export default function Analytics() {
       ? Math.round(resp.reduce((a, c) => a + c.responseTimeMs, 0) / resp.length)
       : null;
 
-    return { responseBars, incidentBars, computedUptime, computedAvg, totalChecks };
+    return {
+      responseBars: mapResponseTimeChart(data.dash.responseTimeByDay),
+      incidentBars: mapIncidentsChart(data.dash.incidentsOpenedByDay),
+      computedUptime,
+      computedAvg,
+      totalChecks,
+    };
   }, [data, rangeDays]);
 
   if (loading) return <Loading label="Loading analytics…" />;
@@ -186,13 +171,16 @@ export default function Analytics() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <BarChart
           title="Response-time trend"
-          subtitle="Average response time per day (last 14 days with data)"
+          subtitle="Daily average response time (last 14 days)"
           bars={derived?.responseBars || []}
+          emptyMessage="No response-time data is available for the last 14 days."
         />
         <BarChart
           title="Incidents opened"
-          subtitle="Incidents per day (last 14 days with data)"
+          subtitle="Incidents opened each day (last 14 days)"
           bars={derived?.incidentBars || []}
+          hasData={derived?.incidentBars.some((bar) => bar.value > 0) || false}
+          emptyMessage="No incidents were opened in the last 14 days."
         />
       </div>
 

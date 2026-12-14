@@ -57,6 +57,41 @@ describe('GET /api/analytics/dashboard', () => {
     expect(res.body.data.recentIncidents[0].monitor._id).toBe(down._id.toString());
   });
 
+  it('returns real, ascending UTC daily chart data for the last 14 days', async () => {
+    const { users } = await seedAnalyticsFixture();
+    const res = await request(app)
+      .get('/api/analytics/dashboard')
+      .set(authHeader(users.admin))
+      .expect(200);
+    const { responseTimeByDay, incidentsOpenedByDay } = res.body.data;
+
+    expect(responseTimeByDay).toHaveLength(14);
+    expect(incidentsOpenedByDay).toHaveLength(14);
+    const dates = responseTimeByDay.map((day) => day.date);
+    expect(dates).toEqual([...dates].sort());
+    expect(dates[13]).toBe(new Date().toISOString().slice(0, 10));
+    expect(dates.every((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))).toBe(true);
+
+    expect(responseTimeByDay[13]).toMatchObject({
+      checks: 2,
+      responseCount: 1,
+      avgResponseTimeMs: 100,
+    });
+    expect(responseTimeByDay[12]).toMatchObject({
+      checks: 2,
+      responseCount: 1,
+      avgResponseTimeMs: 200,
+    });
+    expect(incidentsOpenedByDay[13]).toMatchObject({ date: dates[13], count: 1 });
+    expect(incidentsOpenedByDay[12]).toMatchObject({ date: dates[12], count: 1 });
+    expect(responseTimeByDay[0]).toMatchObject({
+      checks: 0,
+      responseCount: 0,
+      avgResponseTimeMs: null,
+    });
+    expect(incidentsOpenedByDay[0].count).toBe(0);
+  });
+
   it('scopes a technical user to outcomes they can see (no monitors of their own => zeroes/nulls)', async () => {
     const { users } = await seedAnalyticsFixture();
     const res = await request(app)
@@ -66,6 +101,9 @@ describe('GET /api/analytics/dashboard', () => {
     expect(res.body.data.summary.totalServices).toBe(0);
     expect(res.body.data.summary.overallUptimePercent).toBeNull();
     expect(res.body.data.summary.avgResponseTimeMs).toBeNull();
+    expect(res.body.data.responseTimeByDay).toHaveLength(14);
+    expect(res.body.data.responseTimeByDay.every((day) => day.avgResponseTimeMs === null)).toBe(true);
+    expect(res.body.data.incidentsOpenedByDay.every((day) => day.count === 0)).toBe(true);
   });
 
   it('clamps the days parameter to 365', async () => {
