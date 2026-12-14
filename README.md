@@ -147,7 +147,8 @@ cd server && npm run seed:admin
 ## Testing
 
 ```bash
-cd server && npm test        # 99 tests: Vitest + Supertest + in-memory MongoDB (mongodb-memory-server)
+cd server && npm test        # 100 backend tests
+cd client && node --test test/analyticsCharts.test.js  # 3 chart tests
 cd client && npm run build   # production build check
 ```
 
@@ -155,7 +156,7 @@ Coverage highlights: auth/bootstrap + login failures, monitor CRUD and SSRF bloc
 
 ## Screenshots
 
-*(Placeholder — add screenshots after running the app.)*
+
 
 ## Known Limitations
 
