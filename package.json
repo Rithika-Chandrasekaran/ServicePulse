@@ -1,0 +1,21 @@
+{
+  "name": "ServicePulse",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ServicePulse - Service Monitoring and Incident Management Platform",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "install:all": "npm install --workspaces --include-workspace-root",
+    "build": "npm run build --workspace server && npm run build --workspace client",
+    "test": "npm test --workspace server && npm test --workspace client"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
