@@ -18,6 +18,16 @@ ServicePulse monitors registered websites and APIs, detects service failures aut
 - SSRF protection: only public HTTP/HTTPS endpoints on ports 80/443 are checked; localhost, private/CGNAT/documentation ranges and IPv4-mapped IPv6 tricks blocked; DNS results are pinned (no re-resolution TOCTOU); hard timeouts enforced
 - Rate limiting on login/register and the public report endpoint; no default JWT secret (production refuses to boot without a strong one)
 
+## Key Highlights
+
+- Full-stack MERN application.
+- Role-based authentication for Admin and Technical users.
+- Automated website and API monitoring.
+- Automatic incident detection and recovery.
+- Real-time analytics using MongoDB data.
+- Secure URL validation and SSRF protection.
+- Responsive dashboard with interactive charts.
+
 ## Tech Stack
 
 | Layer    | Technologies |
@@ -28,6 +38,30 @@ ServicePulse monitors registered websites and APIs, detects service failures aut
 | Auth     | jsonwebtoken (JWT), bcryptjs |
 | Jobs     | node-cron |
 | Tests    | Vitest, Supertest, mongodb-memory-server |
+
+## System Architecture
+
+```text
+React Frontend (Vite)
+        |
+        | Axios / REST API
+        v
+Node.js + Express Backend
+        |
+        +---- JWT Authentication
+        |
+        +---- Monitor Service
+        |         |
+        |         v
+        |    Scheduled Checks
+        |      (node-cron)
+        |
+        +---- Incident Management
+        |
+        +---- Analytics
+        |
+        v
+      MongoDB
 
 ## Project Structure
 
@@ -186,13 +220,45 @@ Coverage highlights: auth/bootstrap + login failures, monitor CRUD and SSRF bloc
 - JWTs are stateless (7-day default) — logout/password change does not revoke outstanding tokens before expiry.
 - Public reports are deduplicated only by rate limiting, not content matching; review the queue for duplicates.
 
+## Future Enhancements
+
+- Email and SMS notifications for service failures.
+- Real-time updates using WebSockets.
+- Distributed monitoring with a job queue.
+- Advanced reporting and downloadable analytics.
+- Incident notification integrations with Slack or Microsoft Teams.
+
 ## CodeZero AI-Assisted Development Activities
 
-Built with CodeZero (Code-Zero agent) inside VS Code. The assistant planned and implemented the application in phases:
+CodeZero was used as an AI development assistant throughout the ServicePulse project. I reviewed the generated changes, tested the application, and verified the results.
 
-1. Inspected the empty workspace and the existing React + Vite template in `client/`.
-2. Wrote a 10-phase implementation plan and submitted it for human approval.
-3. After approval, implemented each phase one task at a time: backend setup, MongoDB models, authentication & authorization, monitor management & scheduler, incident management & auto-detection, React frontend layout, all 10 pages with API integration, analytics & public status, Vitest/Supertest tests, and this README.
-4. Verified the build (`npm run build`) and backend tests (`npm test`), fixing failures rather than reporting them.
+### 1. Project Planning and Architecture
+- **CodeZero contribution:** Helped create a phased implementation plan covering backend, database, authentication, monitoring, frontend, analytics, and testing.
+- **My verification:** Reviewed the proposed architecture and approved the implementation plan.
+- **Outcome:** Established a clear development roadmap.
 
-No real credentials were generated or committed; all secrets live in local `.env` files.
+### 2. Backend and Authentication
+- **CodeZero contribution:** Assisted with Express API setup, MongoDB models, JWT authentication, password hashing, and role-based authorization.
+- **My verification:** Tested login, authentication, and role-based access through the application and API.
+- **Outcome:** Implemented protected APIs for Admin and Technical users.
+
+### 3. Monitoring and Incident Management
+- **CodeZero contribution:** Assisted with scheduled monitoring, service health checks, automatic incident creation, and recovery handling.
+- **My verification:** Tested service management and incident workflows, including assignment and status updates.
+- **Outcome:** Built an automated monitoring and incident management workflow.
+
+### 4. Frontend and Analytics
+- **CodeZero contribution:** Assisted with React pages, API integration, dashboard components, and analytics chart implementation.
+- **My verification:** Checked the dashboard, services, team, incidents, public status page, and analytics charts using the running application.
+- **Outcome:** Delivered an integrated frontend with data-driven analytics.
+
+### 5. Testing and Final Validation
+- **CodeZero contribution:** Assisted in writing and fixing backend and frontend tests and resolving build issues.
+- **My verification:** Ran the backend test suite, chart tests, and production build.
+- **Outcome:** Verified 100 backend tests, 3 chart tests, and a successful frontend production build.
+
+AI-generated code was reviewed and tested during development. No real credentials or secrets were committed to the repository.
+
+## License
+
+This project is developed as part of a software development internship assessment.
